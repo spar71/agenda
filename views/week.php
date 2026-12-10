@@ -12,6 +12,12 @@ foreach ($byDate as $list) {
         break;
     }
 }
+foreach ($pendingByDate ?? [] as $list) {
+    if ($list !== []) {
+        $hasAny = true;
+        break;
+    }
+}
 ?>
 <div class="weekstrip">
   <?php for ($i = 0; $i < 7; $i++): ?>
@@ -31,13 +37,17 @@ foreach ($byDate as $list) {
     for ($i = 0; $i < 7; $i++):
         $ymd = $cursor->format('Y-m-d');
         $events = $byDate[$ymd] ?? [];
-        if ($events === []) {
+        $waiting = $pendingByDate[$ymd] ?? [];
+        if ($events === [] && $waiting === []) {
             $cursor = $cursor->modify('+1 day');
             continue;
         }
         ?>
         <section class="daygroup">
           <h2><a href="<?= e(page_url('day', ['d' => $ymd])) ?>"><?= e(ucfirst_fr(format_jour_long($cursor))) ?></a></h2>
+          <?php foreach ($waiting as $request): ?>
+            <?php include __DIR__ . '/partials/pending.php'; ?>
+          <?php endforeach; ?>
           <?php foreach ($events as $event): ?>
             <?php $date = $ymd; $allUsers = $users; include __DIR__ . '/partials/event.php'; ?>
           <?php endforeach; ?>

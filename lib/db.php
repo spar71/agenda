@@ -34,11 +34,21 @@ function app_config_reset(): void
     // Tests that rewrite config.php run in a fresh PHP process.
 }
 
+function db_is_ready(): bool
+{
+    return !empty($GLOBALS['agenda_db_ready']);
+}
+
 function db(?PDO $replace = null): PDO
 {
     static $pdo = null;
     if ($replace instanceof PDO) {
         $pdo = $replace;
+        if ((string) $replace->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $replace->exec('PRAGMA foreign_keys = ON');
+        }
+        migrate_database($pdo);
+        $GLOBALS['agenda_db_ready'] = true;
         return $pdo;
     }
     if ($pdo instanceof PDO) {
@@ -60,6 +70,8 @@ function db(?PDO $replace = null): PDO
         $pdo = new PDO('sqlite:' . $path, null, null, pdo_options());
         $pdo->exec('PRAGMA foreign_keys = ON');
         $pdo->exec('PRAGMA busy_timeout = 5000');
+        migrate_database($pdo);
+        $GLOBALS['agenda_db_ready'] = true;
         return $pdo;
     }
     if ($db['driver'] !== 'mysql') {
@@ -75,6 +87,8 @@ function db(?PDO $replace = null): PDO
     $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $name);
     $pdo = new PDO($dsn, $user, (string) ($db['pass'] ?? ''), pdo_options());
     $pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+    migrate_database($pdo);
+    $GLOBALS['agenda_db_ready'] = true;
     return $pdo;
 }
 

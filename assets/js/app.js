@@ -95,6 +95,53 @@
   });
   syncDriver();
 
+  var qrBox = document.getElementById("qr");
+  if (qrBox && typeof qrcode === "function") {
+    var qr = qrcode(0, "M");
+    qr.addData(qrBox.getAttribute("data-url") || "");
+    qr.make();
+    qrBox.innerHTML = qr.createSvgTag(4, 2);
+  }
+  var copyPublic = document.getElementById("copy-public");
+  if (copyPublic) {
+    copyPublic.addEventListener("click", function () {
+      var url = copyPublic.getAttribute("data-url") || "";
+      var previous = copyPublic.textContent;
+      var done = function () {
+        copyPublic.textContent = "Lien copié";
+        window.setTimeout(function () { copyPublic.textContent = previous; }, 1600);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(url).then(done).catch(function () {});
+      }
+    });
+  }
+
+  function syncBookableSlots() {
+    var boxes = document.querySelectorAll('input[name="people[]"]');
+    var slots = document.querySelectorAll(".slot[data-free]");
+    if (!boxes.length || !slots.length) return;
+    var checked = [];
+    boxes.forEach(function (box) {
+      if (box.checked) checked.push(box.value);
+    });
+    slots.forEach(function (label) {
+      var free = (label.getAttribute("data-free") || "").split(",").filter(Boolean);
+      var ok = checked.length > 0 && checked.every(function (id) { return free.indexOf(id) !== -1; });
+      label.hidden = !ok;
+      var input = label.querySelector("input");
+      if (!ok && input) input.checked = false;
+    });
+    document.querySelectorAll(".slot-day").forEach(function (day) {
+      var visible = day.querySelectorAll(".slot:not([hidden])");
+      day.hidden = visible.length === 0;
+    });
+  }
+  document.querySelectorAll('input[name="people[]"]').forEach(function (box) {
+    box.addEventListener("change", syncBookableSlots);
+  });
+  syncBookableSlots();
+
   var codeForm = document.getElementById("code-form");
   var codeField = document.getElementById("code-value");
   var keypad = document.getElementById("keypad");

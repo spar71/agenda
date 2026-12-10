@@ -8,7 +8,7 @@ function dispatch(): void
     if ($page === '') {
         $page = current_user() ? 'month' : 'login';
     }
-    $known = ['month', 'week', 'day', 'upcoming', 'event', 'account', 'code', 'login', 'logout'];
+    $known = ['month', 'week', 'day', 'upcoming', 'event', 'account', 'code', 'login', 'logout', 'demande', 'demandes', 'externe'];
     if (!in_array($page, $known, true)) {
         $logged = current_user() !== null;
         render('not_found', [
@@ -27,6 +27,10 @@ function dispatch(): void
         handle_logout();
         return;
     }
+    if ($page === 'demande') {
+        handle_demande();
+        return;
+    }
     require_login();
     match ($page) {
         'month' => show_month(),
@@ -36,6 +40,8 @@ function dispatch(): void
         'event' => handle_event(),
         'account' => handle_account(),
         'code' => handle_code(),
+        'demandes' => handle_demandes(),
+        'externe' => handle_externe(),
         default => render('not_found', ['title' => 'Introuvable', 'showNav' => true], 404),
     };
 }
@@ -115,6 +121,7 @@ function show_month(): void
         'month' => $month,
         'gridStart' => $gridStart,
         'byDate' => group_occurrences(events_between($from, $to), $from, $to),
+        'pendingByDate' => pending_requests_between($from, $to),
         'prevUrl' => $prevUrl,
         'nextUrl' => $nextUrl,
         'todayUrl' => page_url('month', ['d' => today_ymd()]),
@@ -144,6 +151,7 @@ function show_week(): void
         'headingClass' => 'is-range',
         'weekStart' => $start,
         'byDate' => group_occurrences(events_between($from, $to), $from, $to),
+        'pendingByDate' => pending_requests_between($from, $to),
         'prevUrl' => $prevUrl,
         'nextUrl' => $nextUrl,
         'todayUrl' => page_url('week', ['d' => today_ymd()]),
@@ -173,6 +181,7 @@ function show_day(): void
         'subheading' => mois_nom((int) $focus->format('n')) . ' ' . $focus->format('Y'),
         'ymd' => $ymd,
         'events' => $grouped[$ymd] ?? [],
+        'pending' => pending_requests_between($ymd, $ymd)[$ymd] ?? [],
         'prevUrl' => $prevUrl,
         'nextUrl' => $nextUrl,
         'todayUrl' => page_url('day', ['d' => today_ymd()]),
@@ -204,6 +213,13 @@ function show_upcoming(): void
         $items[$date] = $slice;
         $count += count($slice);
     }
+    $pendingUpcoming = pending_requests_between($from, $to);
+    foreach ($pendingUpcoming as $date => $list) {
+        if (!isset($items[$date])) {
+            $items[$date] = [];
+        }
+    }
+    ksort($items);
     render('upcoming', [
         'title' => 'À venir',
         'page' => 'upcoming',
@@ -211,6 +227,7 @@ function show_upcoming(): void
         'heading' => 'À venir',
         'subheading' => 'Les prochains rendez-vous',
         'items' => $items,
+        'pendingByDate' => pending_requests_between($from, $to),
         'fabHref' => page_url('event', ['d' => $from]),
         'focusYmd' => $from,
         'users' => list_users(),
@@ -388,14 +405,18 @@ function handle_account(): void
         if ($action === 'profile') {
             $name = clean_line(post_string('first_name'));
             $color = strtolower(post_string('color'));
+            $email = normalize_email(post_string('email'));
             if ($name === '' || mb_strlen($name) > 80) {
                 $errors[] = 'Indiquez un prénom (80 caractères au plus).';
             }
             if (!color_valid($color)) {
                 $errors[] = 'Choisissez une couleur.';
             }
+            if ($email !== '' && !valid_email($email)) {
+                $errors[] = 'L’e-mail n’est pas valable.';
+            }
             if ($errors === []) {
-                update_user_profile((int) $user['id'], $name, $color);
+                update_user_profile((int) $user['id'], $name, $color, $email === '' ? null : $email);
                 flash_set('Profil enregistré.');
                 redirect(page_url('account'));
             }
@@ -488,8 +509,164 @@ function handle_account(): void
         'focusYmd' => today_ymd(),
         'old' => [
             'first_name' => post_string('first_name'),
+            'email' => post_string('email'),
             'color' => strtolower(post_string('color')),
             'user_id' => post_string('user_id'),
         ],
+    ], $errors === [] ? 200 : 422);
+}
+
+function handle_demande(): void
+{
+    $settings = booking_settings();
+    $people = bookable_users();
+    $error = null;
+    $done = false;
+    $values = [
+        'name' => '',
+        'phone' => '',
+        'email' => '',
+        'motif' => '',
+        'alternative' => '',
+        'slot' => '',
+        'people' => array_map(static fn (array $user): int => (int) $user['id'], $people),
+    ];
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        csrf_verify();
+        $values['name'] = post_string('name');
+        $values['phone'] = post_string('phone');
+        $values['email'] = post_string('email');
+        $values['motif'] = post_string('motif');
+        $values['alternative'] = post_string('alternative');
+        $values['slot'] = post_string('slot');
+        $values['people'] = !empty($_POST['everyone']) ? array_column($people, 'id') : post_id_list('people');
+        $result = submit_booking_request([
+            'societe' => post_string('societe'),
+            'form_started' => post_string('form_started'),
+            'name' => $values['name'],
+            'phone' => $values['phone'],
+            'email' => $values['email'],
+            'motif' => $values['motif'],
+            'alternative' => $values['alternative'],
+            'slot' => $values['slot'],
+            'no_slot' => post_string('no_slot') === '1',
+            'people' => $values['people'],
+            'everyone' => post_string('everyone') === '1',
+        ], client_ip());
+        if (!empty($result['ok'])) {
+            $done = true;
+        } else {
+            $error = (string) ($result['error'] ?? 'La demande n’a pas abouti.');
+        }
+    }
+    render('demande', [
+        'title' => 'Demander un rendez-vous',
+        'page' => 'demande',
+        'showNav' => false,
+        'showTop' => false,
+        'settings' => $settings,
+        'people' => $people,
+        'slots' => (int) $settings['enabled'] === 1 ? slot_availability() : [],
+        'values' => $values,
+        'error' => $error,
+        'done' => $done,
+        'started' => time(),
+    ], $error ? 422 : 200);
+}
+
+function handle_demandes(): void
+{
+    require_login();
+    $error = null;
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        csrf_verify();
+        $id = (int) post_string('id');
+        $action = post_string('action');
+        $user = current_user();
+        $result = ['ok' => false, 'error' => 'Action inconnue.'];
+        if ($action === 'accept') {
+            $override = null;
+            $date = post_string('event_date');
+            $time = post_string('start_time');
+            if ($date !== '' || $time !== '') {
+                $parsed = DateTimeImmutable::createFromFormat('Y-m-d H:i', $date . ' ' . substr($time, 0, 5), app_tz());
+                $override = $parsed ? $parsed->format('Y-m-d H:i:s') : '';
+            }
+            $result = accept_appointment($id, (int) $user['id'], $override);
+        } elseif ($action === 'refuse') {
+            $result = refuse_appointment($id, post_string('message'));
+        } elseif ($action === 'propose') {
+            $date = post_string('event_date');
+            $time = post_string('start_time');
+            $raw = ($date !== '' && $time !== '') ? $date . 'T' . substr($time, 0, 5) : '';
+            $result = propose_appointment($id, $raw !== '' ? $raw : null, post_string('message'));
+        }
+        if (!empty($result['ok'])) {
+            $text = match ($action) {
+                'accept' => 'Demande acceptée. Le rendez-vous est dans l’agenda.',
+                'refuse' => 'Demande refusée.',
+                default => 'Proposition enregistrée.',
+            };
+            if (array_key_exists('mailed', $result) && $result['mailed'] === false && appointment_request($id)['email']) {
+                $text .= ' L’e-mail n’a pas pu partir.';
+            }
+            flash_set($text);
+            redirect(page_url('demandes'));
+        }
+        $error = (string) ($result['error'] ?? 'Action impossible.');
+    }
+    render('demandes', [
+        'title' => 'Demandes',
+        'page' => 'demandes',
+        'showNav' => true,
+        'heading' => 'Demandes',
+        'subheading' => 'Rendez-vous demandés',
+        'requests' => list_appointment_requests(),
+        'error' => $error,
+        'focusYmd' => today_ymd(),
+    ], $error ? 422 : 200);
+}
+
+function handle_externe(): void
+{
+    require_login();
+    $users = list_users();
+    $errors = [];
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        csrf_verify();
+        $result = save_booking_settings([
+            'enabled' => post_string('enabled') === '1',
+            'open_days' => post_id_list('open_days'),
+            'day_start' => post_string('day_start'),
+            'day_end' => post_string('day_end'),
+            'slot_minutes' => post_string('slot_minutes'),
+            'notice_days' => post_string('notice_days'),
+            'horizon_days' => post_string('horizon_days'),
+            'block_hours' => post_string('block_hours'),
+            'mail_from' => post_string('mail_from'),
+            'people' => post_id_list('people'),
+        ], array_map(static fn (array $user): int => (int) $user['id'], $users));
+        if ($result['ok']) {
+            flash_set('Réglages des rendez-vous enregistrés.');
+            redirect(page_url('externe'));
+        }
+        $errors = $result['errors'];
+    }
+    $settings = booking_settings();
+    $selected = (int) $settings['bookable_all'] === 1
+        ? array_map(static fn (array $user): int => (int) $user['id'], $users)
+        : array_map('intval', array_column(db_all('SELECT user_id FROM booking_people'), 'user_id'));
+    render('externe', [
+        'title' => 'Rendez-vous externes',
+        'page' => 'externe',
+        'showNav' => true,
+        'heading' => 'Rendez-vous',
+        'subheading' => 'Page publique',
+        'settings' => $settings,
+        'users' => $users,
+        'selected' => $selected,
+        'errors' => $errors,
+        'publicUrl' => public_booking_url(),
+        'focusYmd' => today_ymd(),
     ], $errors === [] ? 200 : 422);
 }

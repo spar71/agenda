@@ -147,7 +147,8 @@ function vevent_lines(array $event, string $calendarUid): array
     } else {
         $start = (string) ($event['start_time'] ?? '00:00:00');
         $startDt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $event['event_date'] . ' ' . $start, app_tz());
-        $endDt = $startDt ? $startDt->modify('+1 hour') : null;
+        $minutes = external_booked_minutes((int) ($event['id'] ?? 0)) ?? booking_block_minutes();
+        $endDt = $startDt ? $startDt->modify('+' . $minutes . ' minutes') : null;
         $endDate = $endDt ? $endDt->format('Y-m-d') : (string) $event['event_date'];
         $endTime = $endDt ? $endDt->format('H:i:s') : '01:00:00';
         $lines[] = 'DTSTART;TZID=Europe/Brussels:' . ical_compact_date((string) $event['event_date']) . 'T' . ical_compact_time($start);

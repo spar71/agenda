@@ -14,6 +14,7 @@ RewriteBase /
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  RewriteRule ^rdv/?$ index.php?page=demande [L,QSA]
   RewriteRule ^(?:config|lib|storage|tests|tools)(?:/|$) - [F,L]
   RewriteRule ^(?:README\.md|router\.php)$ - [F,L]
 </IfModule>

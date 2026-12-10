@@ -4,7 +4,11 @@ declare(strict_types=1);
 /** @var array $events */
 /** @var array $users */
 ?>
-<?php if ($events === []): ?>
+<?php $waiting = $pending ?? []; ?>
+<?php foreach ($waiting as $request): ?>
+  <?php include __DIR__ . '/partials/pending.php'; ?>
+<?php endforeach; ?>
+<?php if ($events === [] && $waiting === []): ?>
   <p class="empty">Rien ce jour-là.</p>
   <a class="btn" href="<?= e(page_url('event', ['d' => $ymd])) ?>">Ajouter un événement</a>
 <?php else: ?>

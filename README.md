@@ -32,9 +32,17 @@ L’iPhone ne recharge pas un abonnement à la seconde. Un changement peut prend
 
 ## Rendez-vous
 
-Titre, date, heure ou « toute la journée », lieu, note, répétition (aucune, chaque jour, chaque semaine, chaque mois, chaque année, avec une date de fin facultative) et rappel (aucun, 15 minutes, 1 heure, 1 jour). Un rendez-vous avec une heure dure une heure dans l’abonnement iPhone. « Pour qui » désigne une personne ou les deux. La pastille de couleur est celle de la personne qui a créé le rendez-vous. Tout le monde peut modifier ou supprimer un rendez-vous ; supprimer une série la retire en entier.
+Titre, date, heure ou « toute la journée », lieu, note, répétition (aucune, chaque jour, chaque semaine, chaque mois, chaque année, avec une date de fin facultative) et rappel (aucun, 15 minutes, 1 heure, 1 jour). Un rendez-vous avec une heure dure deux heures dans l’abonnement iPhone, comme le blocage des demandes externes. L’agenda affiche seulement l’heure de début. « Pour qui » désigne une personne ou les deux. La pastille de couleur est celle de la personne qui a créé le rendez-vous. Tout le monde peut modifier ou supprimer un rendez-vous ; supprimer une série la retire en entier.
 
 La semaine commence le lundi. On change de période avec les flèches, ou en glissant horizontalement.
+
+## Rendez-vous externes
+
+La page `index.php?page=demande` (aussi `/rdv`) est publique. Elle propose seulement les créneaux libres : un rendez-vous déjà pris n’apparaît pas, et son contenu non plus. Par défaut, lundi à samedi, 11 h–18 h, créneaux de 30 minutes, sur 30 jours, avec un préavis de 7 jours. Un rendez-vous ajouté dans l’agenda bloque deux heures pour les demandes externes ; une demande acceptée ne bloque que son créneau, et une journée entière bloque toute la journée. Un créneau plus tôt est refusé par le serveur. Ces réglages se changent dans Compte, puis Rendez-vous externes, ainsi que les personnes proposées et l’adresse d’expédition des e-mails.
+
+À la première visite après une mise à jour, les tables manquantes sont ajoutées toutes seules. Rien n’est effacé : pas besoin de relancer `installation.php`.
+
+Une demande arrive dans Demandes. L’accepter crée un rendez-vous « RDV : nom – motif ». Refuser ou proposer un autre créneau prévient le demandeur par e-mail si une adresse a été donnée. L’envoi passe par `mail()` et, s’il échoue, la demande reste enregistrée.
 
 ## Sécurité
 

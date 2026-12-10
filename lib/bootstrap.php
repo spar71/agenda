@@ -114,6 +114,7 @@ require __DIR__ . '/users.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/recurrence.php';
 require __DIR__ . '/events.php';
+require __DIR__ . '/booking.php';
 require __DIR__ . '/ical.php';
 require __DIR__ . '/ical_check.php';
 require __DIR__ . '/icons.php';

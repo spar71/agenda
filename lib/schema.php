@@ -9,6 +9,7 @@ function schema_statements(string $driver): array
             'CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 first_name TEXT NOT NULL,
+                email TEXT NULL,
                 password_hash TEXT NOT NULL,
                 color TEXT NOT NULL,
                 ical_token TEXT NOT NULL UNIQUE,
@@ -61,6 +62,7 @@ function schema_statements(string $driver): array
         'CREATE TABLE IF NOT EXISTS users (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             first_name VARCHAR(80) NOT NULL,
+            email VARCHAR(190) NULL,
             password_hash VARCHAR(255) NOT NULL,
             color CHAR(7) NOT NULL,
             ical_token CHAR(64) NOT NULL,

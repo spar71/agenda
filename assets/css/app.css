@@ -546,6 +546,74 @@ input:focus, select:focus, textarea:focus {
   border: 0;
   font-size: 18px;
 }
+.topbar { gap: 8px; }
+.demandes-link {
+  margin-left: auto;
+  margin-right: 8px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--green-ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+.badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #9b3a2f;
+  color: white;
+  font-size: 12px;
+  display: inline-grid;
+  place-items: center;
+}
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.slot-title { font-size: 18px; margin: 8px 0; }
+.slot-day { margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.slot-day summary { min-height: 44px; }
+.slot-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.slot { position: relative; }
+.slot input { position: absolute; opacity: 0; }
+.slot span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  font-weight: 700;
+}
+.slot input:checked + span { background: var(--green); color: white; border-color: var(--green); }
+.slot input:focus-visible + span { outline: 3px solid var(--green); }
+.event.is-pending {
+  background: #f7f4ee;
+  border: 1px dashed #b7afa4;
+  box-shadow: none;
+}
+.chip.is-pending {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed #8a8176;
+  color: #746c63;
+}
+.qr { margin-top: 16px; }
+.qr svg { width: 180px; height: 180px; }
+.request h2 { margin: 0 0 6px; font-size: 22px; }
+.request-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--green-ink); }
+.request.is-refused .request-status { color: #7a2e26; }
+.request .meta { color: var(--muted); margin: 4px 0; }
 
 .card {
   background: var(--card);

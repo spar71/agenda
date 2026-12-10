@@ -28,9 +28,13 @@ $today = today_ymd();
       }
       $shown = array_slice($items, 0, 2);
       $extra = count($items) - count($shown);
+      $waiting = $pendingByDate[$ymd] ?? [];
     ?>
     <a class="<?= e(implode(' ', $classes)) ?>" href="<?= e(page_url('day', ['d' => $ymd])) ?>"<?php if ($ymd === $today): ?> aria-current="date"<?php endif; ?>>
       <span class="num"><?= e($cursor->format('j')) ?></span>
+      <?php foreach ($waiting as $request): ?>
+        <span class="chip is-pending">En attente</span>
+      <?php endforeach; ?>
       <?php foreach ($shown as $event): ?>
         <span class="chip <?= e(color_class((string) $event['creator_color'])) ?>"><?= e(event_headline($event)) ?></span>
       <?php endforeach; ?>

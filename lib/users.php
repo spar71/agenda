@@ -16,7 +16,7 @@ function user_count(): int
 
 function list_users(): array
 {
-    $rows = db_all('SELECT id, first_name, color, ical_token, created_at FROM users ORDER BY id');
+    $rows = db_all('SELECT id, first_name, email, color, ical_token, created_at FROM users ORDER BY id');
     foreach ($rows as &$row) {
         $row['id'] = (int) $row['id'];
     }
@@ -26,7 +26,7 @@ function list_users(): array
 
 function user_by_id(int $id): ?array
 {
-    $row = db_one('SELECT id, first_name, password_hash, color, ical_token, created_at FROM users WHERE id = ?', [$id]);
+    $row = db_one('SELECT id, first_name, email, password_hash, color, ical_token, created_at FROM users WHERE id = ?', [$id]);
     if (!$row) {
         return null;
     }
@@ -63,9 +63,12 @@ function create_user(string $firstName, string $code, string $color): int
     return (int) db()->lastInsertId();
 }
 
-function update_user_profile(int $id, string $firstName, string $color): void
+function update_user_profile(int $id, string $firstName, string $color, ?string $email = null): void
 {
-    db_exec('UPDATE users SET first_name = ?, color = ? WHERE id = ?', [$firstName, strtolower($color), $id]);
+    db_exec(
+        'UPDATE users SET first_name = ?, color = ?, email = ? WHERE id = ?',
+        [$firstName, strtolower($color), $email !== null && $email !== '' ? $email : null, $id]
+    );
 }
 
 function update_user_code(int $id, string $code): void

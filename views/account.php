@@ -116,6 +116,10 @@ $personColor = ($errorForm === 'person' && color_valid((string) ($old['color'] ?
       <span class="label">Prénom</span>
       <input type="text" name="first_name" required maxlength="80" value="<?= e($profileName) ?>">
     </label>
+    <label class="field">
+      <span class="label">E-mail <span class="optional">pour les demandes</span></span>
+      <input type="email" name="email" maxlength="190" value="<?= e($errorForm === 'profile' ? (string) ($old['email'] ?? '') : (string) ($me['email'] ?? '')) ?>" inputmode="email" autocomplete="email">
+    </label>
     <div class="field">
       <span class="label">Couleur</span>
       <?php $name = 'color'; $selected = $profileColor; include __DIR__ . '/partials/swatches.php'; ?>
@@ -124,6 +128,7 @@ $personColor = ($errorForm === 'person' && color_valid((string) ($old['color'] ?
   </form>
 </section>
 
+<p class="form-footer"><a class="btn secondary" href="<?= e(page_url('externe')) ?>">Rendez-vous externes</a></p>
 <p class="form-footer"><a class="btn secondary" href="<?= e(page_url('code')) ?>">Changer mon code</a></p>
 
 <form method="post" action="index.php?page=logout">

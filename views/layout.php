@@ -29,6 +29,7 @@ $focus = $focusYmd ?? today_ymd();
       <header class="top">
         <div class="topbar">
           <a class="brand" href="<?= e(page_url('month', ['d' => $focus])) ?>">Agenda</a>
+          <a class="demandes-link" href="<?= e(page_url('demandes')) ?>">Demandes<?php $pendingCount = pending_request_count(); if ($pendingCount > 0): ?> <span class="badge"><?= e((string) $pendingCount) ?></span><?php endif; ?></a>
           <a class="avatar <?= e(color_class((string) $navUser['color'])) ?>" href="<?= e(page_url('account')) ?>" aria-label="Compte de <?= e((string) $navUser['first_name']) ?>">
             <?= e(initial((string) $navUser['first_name'])) ?>
           </a>
@@ -75,6 +76,7 @@ $focus = $focusYmd ?? today_ymd();
       <a class="fab" href="<?= e((string) $fabHref) ?>" aria-label="Ajouter un événement"><?= icon('plus') ?></a>
     <?php endif; ?>
   </div>
+  <script src="assets/js/qrcode.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </body>
 </html>
