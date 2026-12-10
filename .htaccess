@@ -1,0 +1,27 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteBase /
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "DENY"
+  Header set Referrer-Policy "no-referrer"
+  Header set Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  <FilesMatch "\.webmanifest$">
+    Header set Content-Type "application/manifest+json; charset=utf-8"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(?:config|lib|storage|tests|tools)(?:/|$) - [F,L]
+  RewriteRule ^(?:README\.md|router\.php)$ - [F,L]
+</IfModule>
+
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(?:md|sqlite|sqlite3|log|lock)$">
+  Require all denied
+</FilesMatch>
