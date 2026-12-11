@@ -270,6 +270,52 @@ function save_event(array $data, ?int $id, int $creatorId): int
     }
 }
 
+function user_may_change_event(array $event, int $actorId): bool
+{
+    foreach ($event['people'] ?? [] as $person) {
+        if ((int) $person['id'] === $actorId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function event_adds_someone_else(array $people, int $actorId, array $already = []): bool
+{
+    foreach ($people as $personId) {
+        $personId = (int) $personId;
+        if ($personId !== $actorId && !in_array($personId, $already, true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function store_family_event(array $data, ?int $existingId, int $actorId): array
+{
+    $people = array_values(array_unique(array_map('intval', $data['people'] ?? [])));
+    if ($existingId === null) {
+        if (event_adds_someone_else($people, $actorId)) {
+            return ['ok' => true, 'kind' => 'request', 'id' => create_internal_request($data, $actorId)];
+        }
+        return ['ok' => true, 'kind' => 'event', 'id' => save_event($data, null, $actorId)];
+    }
+    $existing = event_by_id($existingId);
+    if (!$existing || !user_may_change_event($existing, $actorId)) {
+        return ['ok' => false, 'error' => 'Vous ne pouvez pas modifier ce rendez-vous.'];
+    }
+    $already = array_map(static fn (array $person): int => (int) $person['id'], $existing['people']);
+    if (event_adds_someone_else($people, $actorId, $already)) {
+        return [
+            'ok' => true,
+            'kind' => 'request',
+            'id' => create_internal_request($data, $actorId),
+            'kept' => $existingId,
+        ];
+    }
+    return ['ok' => true, 'kind' => 'event', 'id' => save_event($data, $existingId, $actorId)];
+}
+
 function delete_event(int $id): void
 {
     $pdo = db();

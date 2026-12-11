@@ -32,7 +32,7 @@ L’iPhone ne recharge pas un abonnement à la seconde. Un changement peut prend
 
 ## Rendez-vous
 
-Titre, date, heure ou « toute la journée », lieu, note, répétition (aucune, chaque jour, chaque semaine, chaque mois, chaque année, avec une date de fin facultative) et rappel (aucun, 15 minutes, 1 heure, 1 jour). Un rendez-vous avec une heure dure deux heures dans l’abonnement iPhone, comme le blocage des demandes externes. L’agenda affiche seulement l’heure de début. « Pour qui » désigne une personne ou les deux. La pastille de couleur est celle de la personne qui a créé le rendez-vous. Tout le monde peut modifier ou supprimer un rendez-vous ; supprimer une série la retire en entier.
+Titre, date, heure ou « toute la journée », lieu, note, répétition (aucune, chaque jour, chaque semaine, chaque mois, chaque année, avec une date de fin facultative) et rappel (aucun, 15 minutes, 1 heure, 1 jour). Un rendez-vous avec une heure dure deux heures dans l’abonnement iPhone, comme le blocage des demandes externes. L’agenda affiche seulement l’heure de début. Un rendez-vous uniquement pour soi est ajouté tout de suite. Un rendez-vous pour l’autre personne, ou pour les deux, part en demande : l’autre doit l’accepter avant qu’il n’entre dans l’agenda. « Pour qui » désigne une personne ou les deux. La pastille de couleur est celle de la personne qui a créé le rendez-vous. Tout le monde peut modifier ou supprimer un rendez-vous ; supprimer une série la retire en entier.
 
 La semaine commence le lundi. On change de période avec les flèches, ou en glissant horizontalement.
 

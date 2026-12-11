@@ -62,7 +62,16 @@ function migrate_database(PDO $pdo): void
                 proposed_at TEXT NULL,
                 event_id INTEGER NULL,
                 ip TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT \'external\',
+                requester_user_id INTEGER NULL,
+                awaiting_user_id INTEGER NULL,
+                all_day INTEGER NOT NULL DEFAULT 0,
+                place TEXT NOT NULL DEFAULT \'\',
+                note TEXT NULL,
+                recurrence TEXT NOT NULL DEFAULT \'none\',
+                recurrence_end TEXT NULL,
+                reminder TEXT NOT NULL DEFAULT \'none\'
             )'
         );
         $pdo->exec(
@@ -120,6 +129,15 @@ function migrate_database(PDO $pdo): void
                 event_id INT UNSIGNED NULL,
                 ip VARCHAR(45) NOT NULL,
                 created_at DATETIME NOT NULL,
+                kind VARCHAR(16) NOT NULL DEFAULT \'external\',
+                requester_user_id INT UNSIGNED NULL,
+                awaiting_user_id INT UNSIGNED NULL,
+                all_day TINYINT(1) NOT NULL DEFAULT 0,
+                place VARCHAR(200) NOT NULL DEFAULT \'\',
+                note TEXT NULL,
+                recurrence VARCHAR(16) NOT NULL DEFAULT \'none\',
+                recurrence_end DATE NULL,
+                reminder VARCHAR(16) NOT NULL DEFAULT \'none\',
                 PRIMARY KEY (id),
                 KEY appointment_requests_status_idx (status, slot_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
@@ -157,6 +175,34 @@ function migrate_database(PDO $pdo): void
     if (!migrate_column_exists($pdo, 'appointment_requests', 'booked_minutes')) {
         $type = $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 30' : 'INT UNSIGNED NOT NULL DEFAULT 30';
         $pdo->exec('ALTER TABLE appointment_requests ADD COLUMN booked_minutes ' . $type);
+    }
+    $requestColumns = $driver === 'sqlite'
+        ? [
+            'kind' => "TEXT NOT NULL DEFAULT 'external'",
+            'requester_user_id' => 'INTEGER NULL',
+            'awaiting_user_id' => 'INTEGER NULL',
+            'all_day' => 'INTEGER NOT NULL DEFAULT 0',
+            'place' => "TEXT NOT NULL DEFAULT ''",
+            'note' => 'TEXT NULL',
+            'recurrence' => "TEXT NOT NULL DEFAULT 'none'",
+            'recurrence_end' => 'TEXT NULL',
+            'reminder' => "TEXT NOT NULL DEFAULT 'none'",
+        ]
+        : [
+            'kind' => "VARCHAR(16) NOT NULL DEFAULT 'external'",
+            'requester_user_id' => 'INT UNSIGNED NULL',
+            'awaiting_user_id' => 'INT UNSIGNED NULL',
+            'all_day' => 'TINYINT(1) NOT NULL DEFAULT 0',
+            'place' => "VARCHAR(200) NOT NULL DEFAULT ''",
+            'note' => 'TEXT NULL',
+            'recurrence' => "VARCHAR(16) NOT NULL DEFAULT 'none'",
+            'recurrence_end' => 'DATE NULL',
+            'reminder' => "VARCHAR(16) NOT NULL DEFAULT 'none'",
+        ];
+    foreach ($requestColumns as $column => $type) {
+        if (!migrate_column_exists($pdo, 'appointment_requests', $column)) {
+            $pdo->exec('ALTER TABLE appointment_requests ADD COLUMN ' . $column . ' ' . $type);
+        }
     }
     $pdo->exec(
         "UPDATE booking_settings
@@ -352,7 +398,7 @@ function external_booked_minutes(int $eventId): ?int
     }
     try {
         $row = db_one(
-            'SELECT booked_minutes FROM appointment_requests WHERE event_id = ? AND status = ?',
+            "SELECT booked_minutes FROM appointment_requests WHERE event_id = ? AND status = ? AND kind = 'external'",
             [$eventId, 'accepted']
         );
     } catch (Throwable) {
@@ -456,7 +502,7 @@ function booking_busy_index(string $from, string $to, int $blockMinutes): array
         return $index[$userId];
     };
     $external = [];
-    foreach (db_all("SELECT event_id, booked_minutes FROM appointment_requests WHERE status = 'accepted' AND event_id IS NOT NULL") as $row) {
+    foreach (db_all("SELECT event_id, booked_minutes FROM appointment_requests WHERE status = 'accepted' AND event_id IS NOT NULL AND kind = 'external'") as $row) {
         $minutes = (int) ($row['booked_minutes'] ?? 0);
         $external[(int) $row['event_id']] = $minutes > 0 ? $minutes : 30;
     }
@@ -485,7 +531,7 @@ function booking_busy_index(string $from, string $to, int $blockMinutes): array
         "SELECT r.slot_at, r.proposed_at, r.status, r.booked_minutes, rp.user_id
          FROM appointment_requests r
          JOIN request_people rp ON rp.request_id = r.id
-         WHERE r.status IN ('pending', 'proposed')"
+         WHERE r.status IN ('pending', 'proposed') AND r.kind = 'external'"
     );
     foreach ($rows as $row) {
         $stamp = $row['status'] === 'proposed' && !empty($row['proposed_at']) ? $row['proposed_at'] : $row['slot_at'];
@@ -673,6 +719,10 @@ function appointment_request(int $id): ?array
     }
     $row['id'] = (int) $row['id'];
     $row['event_id'] = $row['event_id'] !== null ? (int) $row['event_id'] : null;
+    $row['kind'] = ($row['kind'] ?? 'external') === 'internal' ? 'internal' : 'external';
+    $row['requester_user_id'] = $row['requester_user_id'] !== null && $row['requester_user_id'] !== '' ? (int) $row['requester_user_id'] : null;
+    $row['awaiting_user_id'] = $row['awaiting_user_id'] !== null && $row['awaiting_user_id'] !== '' ? (int) $row['awaiting_user_id'] : null;
+    $row['all_day'] = (int) ($row['all_day'] ?? 0);
     $people = db_all(
         'SELECT u.id, u.first_name, u.email, u.color FROM request_people rp JOIN users u ON u.id = rp.user_id WHERE rp.request_id = ? ORDER BY u.id',
         [$id]
@@ -687,7 +737,7 @@ function appointment_request(int $id): ?array
 
 function list_appointment_requests(): array
 {
-    $rows = db_all('SELECT id FROM appointment_requests ORDER BY created_at DESC, id DESC');
+    $rows = db_all("SELECT id FROM appointment_requests ORDER BY CASE WHEN status IN ('pending', 'proposed') THEN 0 ELSE 1 END, created_at DESC, id DESC");
     $list = [];
     foreach ($rows as $row) {
         $request = appointment_request((int) $row['id']);
@@ -698,16 +748,46 @@ function list_appointment_requests(): array
     return $list;
 }
 
-function pending_request_count(): int
+function pending_request_count(?int $userId = null): int
 {
-    return (int) db()->query("SELECT COUNT(*) FROM appointment_requests WHERE status = 'pending'")->fetchColumn();
+    if ($userId === null) {
+        $user = current_user();
+        $userId = $user ? (int) $user['id'] : 0;
+    }
+    if ($userId <= 0) {
+        return (int) db()->query("SELECT COUNT(*) FROM appointment_requests WHERE kind = 'external' AND status IN ('pending', 'proposed')")->fetchColumn();
+    }
+    $st = db()->prepare(
+        "SELECT COUNT(*) FROM appointment_requests r
+         WHERE r.status IN ('pending', 'proposed')
+           AND (
+             r.kind = 'external'
+             OR (
+               r.kind = 'internal'
+               AND (
+                 r.awaiting_user_id = ?
+                 OR (
+                   r.awaiting_user_id IS NULL
+                   AND r.requester_user_id <> ?
+                   AND EXISTS (
+                     SELECT 1 FROM request_people rp
+                     WHERE rp.request_id = r.id AND rp.user_id = ?
+                   )
+                 )
+               )
+             )
+           )"
+    );
+    $st->execute([$userId, $userId, $userId]);
+    return (int) $st->fetchColumn();
 }
 
 function pending_requests_between(string $from, string $to): array
 {
     $rows = db_all(
         "SELECT id FROM appointment_requests
-         WHERE status IN ('pending', 'proposed')
+         WHERE kind = 'external'
+           AND status IN ('pending', 'proposed')
            AND (
              (status = 'pending' AND slot_at IS NOT NULL AND slot_at >= ? AND slot_at < ?)
              OR (status = 'proposed' AND proposed_at IS NOT NULL AND proposed_at >= ? AND proposed_at < ?)
@@ -728,11 +808,163 @@ function pending_requests_between(string $from, string $to): array
     return $map;
 }
 
+function request_is_internal(array $request): bool
+{
+    return ($request['kind'] ?? 'external') === 'internal';
+}
+
+function request_can_respond(array $request, int $userId): bool
+{
+    if ($userId <= 0 || !in_array($request['status'], ['pending', 'proposed'], true)) {
+        return false;
+    }
+    if (!request_is_internal($request)) {
+        return true;
+    }
+    $awaiting = (int) ($request['awaiting_user_id'] ?? 0);
+    if ($awaiting > 0) {
+        return $awaiting === $userId;
+    }
+    if ($userId === (int) ($request['requester_user_id'] ?? 0)) {
+        return false;
+    }
+    foreach ($request['people'] as $person) {
+        if ((int) $person['id'] === $userId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function request_can_cancel(array $request, int $userId): bool
+{
+    if ($userId <= 0 || !request_is_internal($request) || !in_array($request['status'], ['pending', 'proposed'], true)) {
+        return false;
+    }
+    if (request_can_respond($request, $userId)) {
+        return false;
+    }
+    if ((int) ($request['requester_user_id'] ?? 0) === $userId) {
+        return true;
+    }
+    foreach ($request['people'] as $person) {
+        if ((int) $person['id'] === $userId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function request_awaiting_name(array $request): string
+{
+    $awaiting = (int) ($request['awaiting_user_id'] ?? 0);
+    if ($awaiting > 0) {
+        foreach ($request['people'] as $person) {
+            if ((int) $person['id'] === $awaiting) {
+                return (string) $person['first_name'];
+            }
+        }
+        $user = user_by_id($awaiting);
+        return $user ? (string) $user['first_name'] : 'l’autre personne';
+    }
+    $requester = (int) ($request['requester_user_id'] ?? 0);
+    $names = [];
+    foreach ($request['people'] as $person) {
+        if ((int) $person['id'] !== $requester) {
+            $names[] = (string) $person['first_name'];
+        }
+    }
+    return $names === [] ? 'l’autre personne' : implode(' et ', $names);
+}
+
+function request_audience_label(array $request): string
+{
+    $names = array_map(static fn (array $person): string => (string) $person['first_name'], $request['people']);
+    if (count($names) === 2) {
+        return 'Les deux';
+    }
+    if (count($names) === 1) {
+        return 'Pour ' . $names[0];
+    }
+    return 'Pour ' . implode(', ', $names);
+}
+
+function internal_next_awaiting(array $request, int $actorId): ?int
+{
+    $requester = (int) ($request['requester_user_id'] ?? 0);
+    if ($actorId !== $requester && $requester > 0) {
+        return $requester;
+    }
+    $others = [];
+    foreach ($request['people'] as $person) {
+        $id = (int) $person['id'];
+        if ($id !== $requester) {
+            $others[] = $id;
+        }
+    }
+    return count($others) === 1 ? $others[0] : null;
+}
+
+function create_internal_request(array $data, int $actorId): int
+{
+    $actor = user_by_id($actorId);
+    if (!$actor) {
+        throw new RuntimeException('Personne introuvable.');
+    }
+    $people = array_values(array_unique(array_map('intval', $data['people'] ?? [])));
+    $others = array_values(array_filter($people, static fn (int $id): bool => $id !== $actorId));
+    $awaiting = count($others) === 1 ? $others[0] : null;
+    $allDay = (int) ($data['all_day'] ?? 0) === 1;
+    $slotAt = $data['event_date'] . ' ' . ($allDay || empty($data['start_time']) ? '00:00:00' : (string) $data['start_time']);
+    $now = now_local()->format('Y-m-d H:i:s');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare(
+            'INSERT INTO appointment_requests (
+                requester_name, phone, email, motif, slot_at, alternative_text, booked_minutes, status, response_note,
+                proposed_at, event_id, ip, created_at, kind, requester_user_id, awaiting_user_id, all_day, place, note,
+                recurrence, recurrence_end, reminder
+             ) VALUES (?, \'\', NULL, ?, ?, \'\', ?, \'pending\', \'\', NULL, NULL, \'interne\', ?, \'internal\', ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $st->execute([
+            $actor['first_name'],
+            $data['title'],
+            $slotAt,
+            booking_block_minutes(),
+            $now,
+            $actorId,
+            $awaiting,
+            $allDay ? 1 : 0,
+            (string) ($data['place'] ?? ''),
+            (string) ($data['note'] ?? ''),
+            (string) ($data['recurrence'] ?? 'none'),
+            $data['recurrence_end'] ?? null,
+            (string) ($data['reminder'] ?? 'none'),
+        ]);
+        $id = (int) $pdo->lastInsertId();
+        $link = $pdo->prepare('INSERT INTO request_people (request_id, user_id) VALUES (?, ?)');
+        foreach ($people as $userId) {
+            $link->execute([$id, $userId]);
+        }
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
 function accept_appointment(int $id, int $accepterId, ?string $overrideSlot = null): array
 {
     $request = appointment_request($id);
     if (!$request || !in_array($request['status'], ['pending', 'proposed'], true)) {
         return ['ok' => false, 'error' => 'Cette demande n’est plus en attente.'];
+    }
+    if (!request_can_respond($request, $accepterId)) {
+        return ['ok' => false, 'error' => 'Cette demande ne vous est pas adressée.'];
     }
     $stamp = $overrideSlot ?: ($request['status'] === 'proposed' && !empty($request['proposed_at']) ? $request['proposed_at'] : $request['slot_at']);
     $slot = $stamp ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', substr((string) $stamp, 0, 19), app_tz()) : null;
@@ -740,6 +972,30 @@ function accept_appointment(int $id, int $accepterId, ?string $overrideSlot = nu
         return ['ok' => false, 'error' => 'Indiquez le jour et l’heure pour accepter cette proposition.'];
     }
     $people = array_map(static fn (array $person): int => (int) $person['id'], $request['people']);
+    if (request_is_internal($request)) {
+        $allDay = (int) ($request['all_day'] ?? 0) === 1;
+        $recurrence = (string) ($request['recurrence'] ?? 'none');
+        if (!in_array($recurrence, ['none', 'daily', 'weekly', 'monthly', 'yearly'], true)) {
+            $recurrence = 'none';
+        }
+        $reminder = (string) ($request['reminder'] ?? 'none');
+        if (!in_array($reminder, ['none', '15min', '1h', '1d'], true)) {
+            $reminder = 'none';
+        }
+        $eventId = save_event([
+            'title' => (string) $request['motif'],
+            'event_date' => $slot->format('Y-m-d'),
+            'all_day' => $allDay ? 1 : 0,
+            'start_time' => $allDay ? null : $slot->format('H:i:s'),
+            'end_time' => null,
+            'place' => (string) ($request['place'] ?? ''),
+            'note' => (string) ($request['note'] ?? ''),
+            'recurrence' => $recurrence,
+            'recurrence_end' => $request['recurrence_end'] !== null && $request['recurrence_end'] !== '' ? (string) $request['recurrence_end'] : null,
+            'reminder' => $reminder,
+            'people' => $people,
+        ], null, (int) ($request['requester_user_id'] ?? $accepterId));
+    } else {
     $title = 'RDV : ' . $request['requester_name'] . ' – ' . $request['motif'];
     if (mb_strlen($title) > 200) {
         $title = mb_substr($title, 0, 200);
@@ -764,6 +1020,7 @@ function accept_appointment(int $id, int $accepterId, ?string $overrideSlot = nu
         'reminder' => '1h',
         'people' => $people,
     ], null, $accepterId);
+    }
     db_exec(
         'UPDATE appointment_requests SET status = ?, event_id = ?, slot_at = COALESCE(slot_at, ?) WHERE id = ?',
         ['accepted', $eventId, $slot->format('Y-m-d H:i:s'), $id]
@@ -773,11 +1030,14 @@ function accept_appointment(int $id, int $accepterId, ?string $overrideSlot = nu
     return ['ok' => true, 'event_id' => $eventId, 'mailed' => $sent];
 }
 
-function refuse_appointment(int $id, string $message): array
+function refuse_appointment(int $id, string $message, int $actorId): array
 {
     $request = appointment_request($id);
     if (!$request || !in_array($request['status'], ['pending', 'proposed'], true)) {
         return ['ok' => false, 'error' => 'Cette demande n’est plus en attente.'];
+    }
+    if (!request_can_respond($request, $actorId)) {
+        return ['ok' => false, 'error' => 'Cette demande ne vous est pas adressée.'];
     }
     $message = trim(clean_text($message));
     db_exec('UPDATE appointment_requests SET status = ?, response_note = ? WHERE id = ?', ['refused', $message, $id]);
@@ -786,31 +1046,57 @@ function refuse_appointment(int $id, string $message): array
     return ['ok' => true, 'mailed' => $sent];
 }
 
-function propose_appointment(int $id, ?string $slotRaw, string $message): array
+function propose_appointment(int $id, ?string $slotRaw, string $message, int $actorId): array
 {
     $request = appointment_request($id);
-    if (!$request || $request['status'] !== 'pending') {
+    if (!$request || !in_array($request['status'], ['pending', 'proposed'], true)) {
+        return ['ok' => false, 'error' => 'Cette demande n’est plus en attente.'];
+    }
+    if (!request_can_respond($request, $actorId)) {
+        return ['ok' => false, 'error' => 'Cette demande ne vous est pas adressée.'];
+    }
+    if (!request_is_internal($request) && $request['status'] !== 'pending') {
         return ['ok' => false, 'error' => 'Cette demande n’est plus en attente.'];
     }
     $message = trim(clean_text($message));
     $proposed = null;
     if ($slotRaw !== null && trim($slotRaw) !== '') {
         $slot = DateTimeImmutable::createFromFormat('Y-m-d\TH:i', trim($slotRaw), app_tz());
-        if (!$slot) {
+        if (!$slot || $slot->format('Y-m-d\TH:i') !== trim($slotRaw)) {
             return ['ok' => false, 'error' => 'Le créneau proposé n’est pas valable.'];
         }
         $proposed = $slot->format('Y-m-d H:i:s');
     }
+    if (request_is_internal($request) && $proposed === null) {
+        return ['ok' => false, 'error' => 'Indiquez un autre jour et une autre heure.'];
+    }
     if ($proposed === null && $message === '') {
         return ['ok' => false, 'error' => 'Indiquez un autre créneau ou un message.'];
     }
+    if (request_is_internal($request)) {
+        db_exec(
+            'UPDATE appointment_requests SET status = ?, slot_at = ?, proposed_at = ?, all_day = 0, response_note = ?, awaiting_user_id = ? WHERE id = ?',
+            ['pending', $proposed, $proposed, $message, internal_next_awaiting($request, $actorId), $id]
+        );
+    } else {
     db_exec(
         'UPDATE appointment_requests SET status = ?, proposed_at = ?, response_note = ? WHERE id = ?',
         ['proposed', $proposed, $message, $id]
     );
+    }
     $request = appointment_request($id);
     $sent = $request ? mail_requester($request, 'proposé', $message) : false;
     return ['ok' => true, 'mailed' => $sent];
+}
+
+function cancel_internal_request(int $id, int $actorId): array
+{
+    $request = appointment_request($id);
+    if (!$request || !request_can_cancel($request, $actorId)) {
+        return ['ok' => false, 'error' => 'Vous ne pouvez pas annuler cette demande.'];
+    }
+    db_exec("UPDATE appointment_requests SET status = 'cancelled' WHERE id = ?", [$id]);
+    return ['ok' => true];
 }
 
 function notify_request_received(array $request): void
@@ -875,6 +1161,9 @@ function appointment_when(array $request): string
     $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', substr((string) $stamp, 0, 19), app_tz());
     if (!$dt) {
         return 'Créneau : ' . (string) $stamp;
+    }
+    if (request_is_internal($request) && (int) ($request['all_day'] ?? 0) === 1) {
+        return 'Quand : ' . format_jour_complet($dt) . ' · Journée';
     }
     return 'Quand : ' . format_jour_complet($dt) . ' à ' . $dt->format('H:i');
 }

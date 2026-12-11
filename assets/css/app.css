@@ -611,7 +611,19 @@ input:focus, select:focus, textarea:focus {
 .qr { margin-top: 16px; }
 .qr svg { width: 180px; height: 180px; }
 .request h2 { margin: 0 0 6px; font-size: 22px; }
-.request-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--green-ink); }
+.request-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.request-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #efe8dc;
+  color: var(--green-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.request-status { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--green-ink); }
 .request.is-refused .request-status { color: #7a2e26; }
 .request .meta { color: var(--muted); margin: 4px 0; }
 

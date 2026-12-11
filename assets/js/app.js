@@ -53,6 +53,29 @@
     var until = document.getElementById("until");
     if (allDay && times) times.hidden = allDay.checked;
     if (recurrence && until) until.hidden = recurrence.value === "none";
+    var me = form.getAttribute("data-user-id") || "";
+    var names = {};
+    try { names = JSON.parse(form.getAttribute("data-names") || "{}"); } catch (error) { names = {}; }
+    var existing = (form.getAttribute("data-existing-people") || "").split(",").filter(Boolean);
+    var checked = [];
+    form.querySelectorAll('[name="people[]"]:checked').forEach(function (box) { checked.push(box.value); });
+    var others = checked.filter(function (id) {
+      return id !== me && existing.indexOf(id) === -1;
+    });
+    var notice = document.getElementById("request-notice");
+    var submit = document.getElementById("event-submit");
+    if (notice && submit) {
+      if (others.length) {
+        var label = others.map(function (id) { return names[id] || ""; }).filter(Boolean);
+        notice.hidden = false;
+        notice.textContent = "Sera envoyé en demande à " + label.join(" et ");
+        submit.textContent = "Envoyer la demande";
+      } else {
+        notice.hidden = true;
+        notice.textContent = "";
+        submit.textContent = "Enregistrer";
+      }
+    }
   }
 
   document.addEventListener("change", syncEventForm);

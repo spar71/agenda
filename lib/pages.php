@@ -249,6 +249,15 @@ function handle_event(): void
         ], 404);
         return;
     }
+    if ($existing && !user_may_change_event($existing, (int) $user['id'])) {
+        render('not_found', [
+            'title' => 'Non autorisé',
+            'page' => 'event',
+            'showNav' => true,
+            'message' => 'Vous ne pouvez pas modifier le rendez-vous de quelqu’un d’autre.',
+        ], 403);
+        return;
+    }
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         csrf_verify();
@@ -265,10 +274,22 @@ function handle_event(): void
             $raw = event_form_input();
             $result = validate_event($raw, array_column($users, 'id'));
             if ($result['errors'] === []) {
-                $saved = save_event($result['data'], $existing['id'] ?? null, (int) $user['id']);
-                $stored = event_by_id($saved);
-                flash_set('Événement enregistré.');
-                redirect(page_url('day', ['d' => $stored['event_date'] ?? $result['data']['event_date']]));
+                $stored = store_family_event($result['data'], $existing['id'] ?? null, (int) $user['id']);
+                if (empty($stored['ok'])) {
+                    $result['errors'][] = (string) ($stored['error'] ?? 'Enregistrement impossible.');
+                } else {
+                    if ($stored['kind'] === 'request') {
+                        $text = 'Demande envoyée.';
+                        if (!empty($stored['kept'])) {
+                            $text = 'Demande envoyée. L’événement déjà enregistré n’a pas été modifié.';
+                        }
+                        flash_set($text);
+                        redirect(page_url('demandes'));
+                    }
+                    $saved = event_by_id((int) $stored['id']);
+                    flash_set('Événement enregistré.');
+                    redirect(page_url('day', ['d' => $saved['event_date'] ?? $result['data']['event_date']]));
+                }
             }
             render_event_form($existing, $raw, $result['errors'], $users, 422);
             return;
@@ -594,17 +615,20 @@ function handle_demandes(): void
             }
             $result = accept_appointment($id, (int) $user['id'], $override);
         } elseif ($action === 'refuse') {
-            $result = refuse_appointment($id, post_string('message'));
+            $result = refuse_appointment($id, post_string('message'), (int) $user['id']);
         } elseif ($action === 'propose') {
             $date = post_string('event_date');
             $time = post_string('start_time');
             $raw = ($date !== '' && $time !== '') ? $date . 'T' . substr($time, 0, 5) : '';
-            $result = propose_appointment($id, $raw !== '' ? $raw : null, post_string('message'));
+            $result = propose_appointment($id, $raw !== '' ? $raw : null, post_string('message'), (int) $user['id']);
+        } elseif ($action === 'cancel') {
+            $result = cancel_internal_request($id, (int) $user['id']);
         }
         if (!empty($result['ok'])) {
             $text = match ($action) {
                 'accept' => 'Demande acceptée. Le rendez-vous est dans l’agenda.',
                 'refuse' => 'Demande refusée.',
+                'cancel' => 'Demande annulée.',
                 default => 'Proposition enregistrée.',
             };
             if (array_key_exists('mailed', $result) && $result['mailed'] === false && appointment_request($id)['email']) {
