@@ -1,6 +1,6 @@
-# Agenda familial
+# JDKH & Co
 
-Agenda partagé pour deux personnes (et quelques proches, six au plus). Tout le monde voit les mêmes rendez-vous. Chacun a une couleur, un compte, et un lien privé pour abonner l’agenda sur iPhone.
+Agenda partagé de JDKH & Co, pour deux personnes (et quelques proches, six au plus). Tout le monde voit les mêmes rendez-vous. Chacun a une couleur, un compte, et un lien privé pour abonner l’agenda sur iPhone. Le même dossier se sert sur `agenda.go-shop.be` et sur `agenda.jdkh-co.be` : les liens publics suivent le domaine de la requête.
 
 L’interface est en français de Belgique, pensée pour Safari sur iPhone : gros boutons, mois, semaine, jour, liste « À venir ». Les heures sont celles de Bruxelles.
 
@@ -9,14 +9,14 @@ L’application est du PHP 8.2+ (OVH Perso : PHP 8.4) et du JavaScript sans fram
 ## Installer sur OVH Perso
 
 1. Dans l’espace client OVH, créez une base MySQL ou MariaDB. Notez l’hôte (souvent `xxxxx.mysql.db`), le nom de la base, l’utilisateur, le mot de passe et le port (3306).
-2. Créez le sous-domaine, par exemple `agenda.go-shop.be`, et pointez sa racine vers le dossier où vous allez envoyer les fichiers. Activez PHP 8.4 pour ce multisite, et le SSL (HTTPS).
+2. Créez le sous-domaine, `agenda.go-shop.be` ou `agenda.jdkh-co.be`, et pointez sa racine vers le dossier où vous allez envoyer les fichiers. Activez PHP 8.4 pour ce multisite, et le SSL (HTTPS).
 3. Envoyez **tout** le dépôt à la racine du sous-domaine, fichiers cachés compris (`.htaccess`). FileZilla : menu Serveur, puis « Forcer l’affichage des fichiers cachés ». Un déploiement Git OVH convient aussi.
 4. Le dossier `config/` doit être accessible en écriture par PHP, de même que `storage/`. Sur OVH c’est en général déjà le cas, puisque le FTP et PHP utilisent le même compte. Sinon : `chmod 750 config storage`.
-5. Ouvrez `https://agenda.go-shop.be/installation.php`.
+5. Ouvrez `https://agenda.jdkh-co.be/installation.php` (ou `https://agenda.go-shop.be/installation.php`).
 6. Choisissez MySQL, indiquez les identifiants de la base, puis pour Hamit et pour Jamila : le prénom (déjà proposé), la couleur et un code de 4 à 8 chiffres, deux fois. Le code n’est pas dans les fichiers : vous le choisissez sur cette page.
 7. Quand la page confirme que c’est prêt, **supprimez `installation.php`** du serveur. L’installeur est aussi verrouillé par `storage/installed.lock` : le rouvrir ne refait pas l’installation.
 8. Connectez-vous : touchez le prénom, puis le code sur le clavier. « Rester connecté » garde la session environ 90 jours. « Changer mon code » est dans Compte. « Ajouter une personne » sert si quelqu’un d’autre doit avoir un accès.
-9. Vérifiez qu’une adresse comme `https://agenda.go-shop.be/config/config.php` répond 403. Le fichier de configuration (mot de passe de la base) n’est pas dans le dépôt ; ne l’effacez pas lors d’une mise à jour.
+9. Vérifiez qu’une adresse comme `https://agenda.jdkh-co.be/config/config.php` répond 403. Le fichier de configuration (mot de passe de la base) n’est pas dans le dépôt ; ne l’effacez pas lors d’une mise à jour.
 
 Le fichier `.ovhconfig` à la racine demande PHP 8.4. OVH le lit sur le disque ; il n’est pas servi au public.
 
@@ -38,7 +38,7 @@ La semaine commence le lundi. On change de période avec les flèches, ou en gli
 
 ## Rendez-vous externes
 
-La page `index.php?page=demande` (aussi `/rdv`) est publique. Elle propose seulement les créneaux libres : un rendez-vous déjà pris n’apparaît pas, et son contenu non plus. Par défaut, lundi à samedi, 11 h–18 h, créneaux de 30 minutes, sur 30 jours, avec un préavis de 7 jours. Un rendez-vous ajouté dans l’agenda bloque deux heures pour les demandes externes ; une demande acceptée ne bloque que son créneau, et une journée entière bloque toute la journée. Un créneau plus tôt est refusé par le serveur. Ces réglages se changent dans Compte, puis Rendez-vous externes, ainsi que les personnes proposées et l’adresse d’expédition des e-mails.
+La page `index.php?page=demande` (aussi `/rdv`) est publique. Elle propose seulement les créneaux libres : un rendez-vous déjà pris n’apparaît pas, et son contenu non plus. Par défaut, lundi à samedi, 11 h–18 h, créneaux de 30 minutes, sur 30 jours, avec un préavis de 7 jours. Un rendez-vous ajouté dans l’agenda bloque deux heures pour les demandes externes ; une demande acceptée ne bloque que son créneau, et une journée entière bloque toute la journée. Un créneau plus tôt est refusé par le serveur. Ces réglages se changent dans Compte, puis Rendez-vous externes, ainsi que les personnes proposées et l’adresse d’expédition des e-mails. Le nom affiché est JDKH & Co. Si l’adresse laissée est agenda@go-shop.be ou agenda@jdkh-co.be, l’envoi part du domaine de la page ouverte.
 
 À la première visite après une mise à jour, les tables manquantes sont ajoutées toutes seules. Rien n’est effacé : pas besoin de relancer `installation.php`.
 

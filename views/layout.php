@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-$documentTitle = ($title ?? 'Agenda') === 'Agenda' ? 'Agenda' : ($title . ' · Agenda');
+$pageTitle = (string) ($title ?? APP_BRAND);
+$documentTitle = ($pageTitle === APP_BRAND || str_contains($pageTitle, APP_BRAND)) ? $pageTitle : ($pageTitle . ' · ' . APP_BRAND);
 $navUser = $user ?? null;
 $focus = $focusYmd ?? today_ymd();
 ?>
@@ -15,7 +16,7 @@ $focus = $focusYmd ?? today_ymd();
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Agenda">
+  <meta name="apple-mobile-web-app-title" content="<?= e(APP_BRAND) ?>">
   <title><?= e($documentTitle) ?></title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon-192.png" type="image/png">
@@ -28,7 +29,7 @@ $focus = $focusYmd ?? today_ymd();
     <?php if (!empty($showTop) && $navUser): ?>
       <header class="top">
         <div class="topbar">
-          <a class="brand" href="<?= e(page_url('month', ['d' => $focus])) ?>">Agenda</a>
+          <a class="brand" href="<?= e(page_url('month', ['d' => $focus])) ?>"><?= e(APP_BRAND) ?></a>
           <a class="demandes-link" href="<?= e(page_url('demandes')) ?>">Demandes<?php $pendingCount = pending_request_count(); if ($pendingCount > 0): ?> <span class="badge"><?= e((string) $pendingCount) ?></span><?php endif; ?></a>
           <a class="avatar <?= e(color_class((string) $navUser['color'])) ?>" href="<?= e(page_url('account')) ?>" aria-label="Compte de <?= e((string) $navUser['first_name']) ?>">
             <?= e(initial((string) $navUser['first_name'])) ?>

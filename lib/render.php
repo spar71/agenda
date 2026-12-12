@@ -24,7 +24,7 @@ function render(string $template, array $data = [], int $status = 200): void
     $data['showNav'] = $data['showNav'] ?? false;
     $data['showTop'] = $data['showTop'] ?? (bool) $data['showNav'];
     $data['page'] = $data['page'] ?? '';
-    $data['title'] = $data['title'] ?? 'Agenda';
+    $data['title'] = $data['title'] ?? APP_BRAND;
     $data['swipePrev'] = $data['swipePrev'] ?? null;
     $data['swipeNext'] = $data['swipeNext'] ?? null;
     $data['fabHref'] = $data['fabHref'] ?? null;

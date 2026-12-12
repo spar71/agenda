@@ -135,4 +135,4 @@ $personColor = ($errorForm === 'person' && color_valid((string) ($old['color'] ?
   <input type="hidden" name="csrf" value="<?= e((string) $csrf) ?>">
   <button class="btn secondary" type="submit">Déconnexion</button>
 </form>
-<p class="foot">Agenda familial · <?= e(AGENDA_VERSION) ?> · heure de Bruxelles</p>
+<p class="foot"><?= e(APP_BRAND) ?> · <?= e(AGENDA_VERSION) ?> · heure de Bruxelles</p>

@@ -72,6 +72,7 @@ $dayNames = [1 => 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', '
       <span class="label">E-mail d’expédition</span>
       <input type="email" name="mail_from" required maxlength="190" value="<?= e((string) $settings['mail_from']) ?>">
     </label>
+    <p class="hint">L’expéditeur affiché est JDKH &amp; Co. Les adresses agenda@go-shop.be et agenda@jdkh-co.be suivent le domaine du site. Une autre adresse est utilisée telle quelle. Sur ce site : <?= e(mail_from_address()) ?>.</p>
     <fieldset class="people">
       <legend>Personnes proposées</legend>
       <?php foreach ($users as $person): ?>

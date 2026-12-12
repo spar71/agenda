@@ -1,4 +1,4 @@
-const CACHE = "agenda-v1";
+const CACHE = "jdkh-v2";
 const ASSETS = [
   "assets/css/app.css",
   "assets/js/app.js",

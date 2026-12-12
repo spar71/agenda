@@ -38,7 +38,7 @@ function migrate_database(PDO $pdo): void
                 horizon_days INTEGER NOT NULL DEFAULT 30,
                 notice_days INTEGER NOT NULL DEFAULT 7,
                 block_minutes INTEGER NOT NULL DEFAULT 120,
-                mail_from TEXT NOT NULL DEFAULT \'agenda@go-shop.be\',
+                mail_from TEXT NOT NULL DEFAULT \'agenda@jdkh-co.be\',
                 bookable_all INTEGER NOT NULL DEFAULT 1
             )'
         );
@@ -102,7 +102,7 @@ function migrate_database(PDO $pdo): void
                 horizon_days INT UNSIGNED NOT NULL DEFAULT 30,
                 notice_days INT UNSIGNED NOT NULL DEFAULT 7,
                 block_minutes INT UNSIGNED NOT NULL DEFAULT 120,
-                mail_from VARCHAR(190) NOT NULL DEFAULT \'agenda@go-shop.be\',
+                mail_from VARCHAR(190) NOT NULL DEFAULT \'agenda@jdkh-co.be\',
                 bookable_all TINYINT(1) NOT NULL DEFAULT 1,
                 PRIMARY KEY (id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
@@ -166,7 +166,7 @@ function migrate_database(PDO $pdo): void
             'INSERT INTO booking_settings (id, enabled, open_days, day_start, day_end, slot_minutes, horizon_days, notice_days, mail_from, bookable_all)
              VALUES (1, 1, ?, ?, ?, 30, 30, ?, ?, 1)'
         );
-        $st->execute(['1,2,3,4,5,6', '11:00', '18:00', BOOKING_NOTICE_DAYS, 'agenda@go-shop.be']);
+        $st->execute(['1,2,3,4,5,6', '11:00', '18:00', BOOKING_NOTICE_DAYS, APP_MAIL_FALLBACK]);
     }
     if (!migrate_column_exists($pdo, 'booking_settings', 'block_minutes')) {
         $type = $driver === 'sqlite' ? 'INTEGER NOT NULL DEFAULT 120' : 'INT UNSIGNED NOT NULL DEFAULT 120';
@@ -269,7 +269,7 @@ function booking_settings(): array
             'horizon_days' => 30,
             'notice_days' => BOOKING_NOTICE_DAYS,
             'block_minutes' => 120,
-            'mail_from' => 'agenda@go-shop.be',
+            'mail_from' => APP_MAIL_FALLBACK,
             'bookable_all' => 1,
         ];
     }
@@ -1146,7 +1146,7 @@ function mail_requester(array $request, string $kind, string $message): bool
             $body .= "\n" . $message . "\n";
         }
     }
-    $body .= "\nAgenda familial\n";
+    $body .= "\n" . APP_BRAND . "\n";
     return send_app_mail($email, $subject, $body, '');
 }
 
@@ -1176,11 +1176,7 @@ function send_app_mail(string $to, string $subject, string $body, string $replyT
     if (!valid_email($to)) {
         return false;
     }
-    $settings = booking_settings();
-    $from = strtolower(trim((string) ($settings['mail_from'] ?? '')));
-    if (!valid_email($from)) {
-        $from = 'agenda@go-shop.be';
-    }
+    $from = mail_from_address();
     $sink = getenv('AGENDA_MAIL_FILE');
     if (is_string($sink) && $sink !== '') {
         file_put_contents($sink, json_encode([
@@ -1199,7 +1195,7 @@ function send_app_mail(string $to, string $subject, string $body, string $replyT
         'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8',
         'Content-Transfer-Encoding: 8bit',
-        'From: Agenda familial <' . $from . '>',
+        'From: "' . str_replace(['"', '\\'], '', APP_BRAND) . '" <' . $from . '>',
     ];
     if ($replyTo !== '' && valid_email($replyTo)) {
         $headers[] = 'Reply-To: ' . $replyTo;
@@ -1223,11 +1219,44 @@ function mail_header_safe(string $value): string
 
 function public_booking_path(): string
 {
-    return 'index.php?page=demande';
+    return '/rdv';
 }
 
 function public_booking_url(): string
 {
     $scheme = request_is_https() ? 'https' : 'http';
-    return $scheme . '://' . app_host() . '/' . public_booking_path();
+    return $scheme . '://' . app_host() . public_booking_path();
+}
+
+function app_mail_defaults(): array
+{
+    return ['agenda@go-shop.be', 'agenda@jdkh-co.be'];
+}
+
+function mail_domain_from_host(?string $host = null): string
+{
+    $host = strtolower($host ?? app_host());
+    $host = preg_replace('/:\d+$/', '', $host) ?? '';
+    if (str_starts_with($host, 'agenda.')) {
+        $host = substr($host, strlen('agenda.'));
+    }
+    if ($host === '' || $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP) || !str_contains($host, '.')) {
+        return '';
+    }
+    return $host;
+}
+
+function mail_from_address(): string
+{
+    $settings = booking_settings();
+    $configured = strtolower(trim((string) ($settings['mail_from'] ?? '')));
+    $domain = mail_domain_from_host();
+    $hostAddress = $domain !== '' ? 'agenda@' . $domain : '';
+    if (!valid_email($configured) || in_array($configured, app_mail_defaults(), true)) {
+        if ($hostAddress !== '' && valid_email($hostAddress)) {
+            return $hostAddress;
+        }
+        return APP_MAIL_FALLBACK;
+    }
+    return $configured;
 }

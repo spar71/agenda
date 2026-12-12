@@ -1,7 +1,7 @@
 {
-  "name": "Agenda familial",
-  "short_name": "Agenda",
-  "description": "L’agenda partagé de la famille",
+  "name": "JDKH & Co · Agenda",
+  "short_name": "JDKH & Co",
+  "description": "Agenda de JDKH & Co",
   "lang": "fr-BE",
   "dir": "ltr",
   "start_url": "index.php?page=month",

@@ -4,7 +4,7 @@ declare(strict_types=1);
 ?>
 <section class="login">
   <div class="mark"><?= icon('logo') ?></div>
-  <h1>Agenda</h1>
+  <h1><?= e(APP_BRAND) ?></h1>
   <p class="lede">Qui est là ?</p>
   <?php if (!empty($error)): ?>
     <p class="flash err" role="alert"><?= e((string) $error) ?></p>

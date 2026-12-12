@@ -190,12 +190,12 @@ function vevent_lines(array $event, string $calendarUid): array
     return $lines;
 }
 
-function build_ics(array $events, string $calendarUid, string $name = 'Agenda familial'): string
+function build_ics(array $events, string $calendarUid, string $name = APP_CALENDAR_NAME): string
 {
     $lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Agenda Familial//Agenda//FR',
+        'PRODID:-//JDKH & Co//Agenda//FR',
         'CALSCALE:GREGORIAN',
         ical_prop('NAME', ical_escape($name)),
         ical_prop('X-WR-CALNAME', ical_escape($name)),

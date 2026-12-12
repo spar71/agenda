@@ -581,7 +581,7 @@ function handle_demande(): void
         }
     }
     render('demande', [
-        'title' => 'Demander un rendez-vous',
+        'title' => APP_PUBLIC_TITLE,
         'page' => 'demande',
         'showNav' => false,
         'showTop' => false,

@@ -5,6 +5,10 @@ declare(strict_types=1);
 const AGENDA_VERSION = '1.1.0';
 const SESSION_TTL = 7776000;
 const MAX_USERS = 6;
+const APP_BRAND = 'JDKH & Co';
+const APP_CALENDAR_NAME = 'JDKH & Co · Agenda';
+const APP_PUBLIC_TITLE = 'JDKH & Co · Prendre rendez-vous';
+const APP_MAIL_FALLBACK = 'agenda@jdkh-co.be';
 
 function app_root(): string
 {

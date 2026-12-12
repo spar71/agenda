@@ -17,12 +17,12 @@ foreach ($slots as $row) {
 ?>
 <section class="sheet public">
   <div class="mark"><?= icon('logo') ?></div>
-  <h1 class="sheet-title">Demander un rendez-vous</h1>
-  <p class="lede">Choisissez un moment libre. Les horaires déjà pris ne sont pas affichés.</p>
+  <h1 class="sheet-title"><?= e(APP_PUBLIC_TITLE) ?></h1>
+  <p class="lede">Choisissez un créneau disponible. Les horaires déjà pris ne sont pas proposés.</p>
   <?php if ($done): ?>
-    <p class="flash ok" role="status">Votre demande est envoyée. S’il y a un e-mail, la réponse y arrivera.</p>
+    <p class="flash ok" role="status">Votre demande a été transmise. Si vous avez indiqué un e-mail, la réponse y sera envoyée.</p>
   <?php elseif ((int) $settings['enabled'] !== 1 || $people === []): ?>
-    <p class="empty">Les demandes de rendez-vous sont fermées pour le moment.</p>
+    <p class="empty">Les prises de rendez-vous sont momentanément suspendues.</p>
   <?php else: ?>
     <?php if (!empty($error)): ?>
       <p class="flash err" role="alert"><?= e($error) ?></p>
@@ -53,7 +53,7 @@ foreach ($slots as $row) {
           </label>
         <?php endforeach; ?>
         <?php if (count($people) > 1): ?>
-          <p class="hint">Cochez les deux pour un rendez-vous avec tout le monde.</p>
+          <p class="hint">Sélectionnez les interlocuteurs concernés.</p>
         <?php endif; ?>
       </fieldset>
       <label class="field">
